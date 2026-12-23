@@ -1,6 +1,7 @@
 import { queryOptions, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { PUBLIC_STATION_DATA_BASE_URL } from '@/config/weather'
 import { flatlineTemperature, inQcWindow, QC_DAILY_MAX } from '@/config/qc'
+import { fillMissingDays } from '@/api/fillMissingDays'
 import type {
   AnnualClimatePayload,
   ArchiveIndex,
@@ -305,7 +306,7 @@ export async function getClimateArchiveIndex(): Promise<ArchiveIndex> {
 export async function getAnnualClimate(
   year: number,
 ): Promise<AnnualClimatePayload | null> {
-  return fetchTypedJson(`/climate/archive/${year}.json`, {
+  const payload = await fetchTypedJson(`/climate/archive/${year}.json`, {
     notFoundValue: null,
     validate: (value) => {
       if (value == null) {
@@ -315,6 +316,8 @@ export async function getAnnualClimate(
       return adaptAnnualClimate(validateRecord(value, `/climate/archive/${year}.json`))
     },
   })
+  // Days the station server skipped (e.g. 19 Dec 2026) are worked out from their raw readings.
+  return payload ? fillMissingDays(payload) : payload
 }
 
 export async function getDailyNormals(): Promise<DailyNormalsPayload> {
